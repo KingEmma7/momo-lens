@@ -1,18 +1,21 @@
 import assert from 'node:assert/strict';
-import { constants } from 'node:fs';
+import fs, { constants, symlinkSync } from 'node:fs';
 import { lstat, mkdir, mkdtemp, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises';
-import { createRequire } from 'node:module';
+import { createRequire, syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { pathToFileURL } from 'node:url';
 
 // Exercise the exact transitive extractor used by Lighthouse's browser installer.
 const require = createRequire(import.meta.url);
 const lhci = createRequire(require.resolve('@lhci/cli/package.json'));
 const lighthouse = createRequire(lhci.resolve('lighthouse'));
 const puppeteer = createRequire(lighthouse.resolve('puppeteer-core'));
-const browsers = createRequire(puppeteer.resolve('@puppeteer/browsers'));
-const extract = browsers('extract-zip');
+const browsers = pathToFileURL(puppeteer.resolve('@puppeteer/browsers'));
+// This is an internal module in the pinned installer. Fail on a layout change
+// so upgrading Puppeteer requires rechecking the actual ZIP path.
+const { unpackArchive } = await import(new URL('./fileUtil.js', browsers));
 const regular = 0o100644;
 const link = 0o120777;
 
@@ -77,10 +80,10 @@ async function fixture(run) {
       root,
       dir,
       outside,
-      async unpack(entries, options = {}) {
+      async unpack(entries) {
         const archive = path.join(root, 'synthetic.zip');
         await writeFile(archive, zip(entries));
-        await extract(archive, { dir, ...options });
+        await unpackArchive(archive, dir);
       },
     });
     assert.equal(await readFile(path.join(outside, 'sentinel'), 'utf8'), 'unchanged');
@@ -206,16 +209,24 @@ test(
       ? 'Platform does not expose O_NOFOLLOW; Windows runtime is not verified.'
       : false,
   },
-  () =>
+  (t) =>
     fixture(async ({ dir, outside, unpack }) => {
-      // The public hook runs after the first path check and before opening the output file.
-      const { symlinkSync } = await import('node:fs');
-      await assert.rejects(
-        unpack([['late-link', 'overwrite']], {
-          onEntry() {
-            symlinkSync(path.join(outside, 'sentinel'), path.join(dir, 'late-link'));
-          },
-        }),
-      );
+      // The new installer has no onEntry hook. Test the same final-open
+      // boundary without exposing a test callback in the production path.
+      const open = fs.createWriteStream;
+      const write = t.mock.method(fs, 'createWriteStream', (file, options) => {
+        assert.equal(file, path.join(dir, 'late-link'));
+        symlinkSync(path.join(outside, 'sentinel'), file);
+        return open(file, options);
+      });
+      syncBuiltinESMExports();
+      try {
+        await assert.rejects(unpack([['late-link', 'overwrite']]));
+        assert.equal(write.mock.callCount(), 1);
+        assert.ok((await lstat(path.join(dir, 'late-link'))).isSymbolicLink());
+      } finally {
+        write.mock.restore();
+        syncBuiltinESMExports();
+      }
     }),
 );
