@@ -1,5 +1,11 @@
 # Verification and limits
 
+## 29 December 2026 dependency refresh
+
+The frozen install, lint, formatting, types, production export and 117 unit tests passed locally on macOS with Node 22.20.0 and pnpm 11.17.0. The 56 browser checks passed in desktop Chromium and 360×800 Android emulation, including the [synthetic CSV privacy checks](../e2e/privacy.spec.ts). The 20 ZIP regressions passed against the [updated browser installer](../SECURITY.md#browser-installer-dependencies).
+
+## October 2026 baseline
+
 Independent local verification on 23 October 2026 used synthetic statements, a fresh source copy, Node 22.23.4, pnpm 11.17.0 and the frozen lockfile. The table below records local results, separate from hosted CI. Neither establishes deployment, universal provider compatibility or physical-device certification.
 
 | Check                                      | Measured result                                                                                                                            |
@@ -56,7 +62,7 @@ pnpm format:check
 - MTN and Telecel parsers use documented provisional layouts and invented fixtures. Representative provider layouts remain unverified. No real customer statement was opened or retained. [PARSERS.md](PARSERS.md) describes dates, charges, duplicates and ambiguous reference-free rows. AT and XLSX are outside the verified V1 formats.
 - Twi remains a draft with English fallback, pending native-speaker review. See [I18N.md](I18N.md).
 - Physical Android/iOS behavior, native spoken screen readers, mobile share delivery and browser memory exhaustion remain unverified. Automated checks and emulation do not replace those sessions.
-- [SECURITY.md](../SECURITY.md) documents the local extract-zip patch, its private-directory requirement, unverified native Windows behavior and two unsuppressed registry advisories. A clean registry audit is not claimed.
+- [SECURITY.md](../SECURITY.md) documents the browser installer's ZIP checks, the private-directory requirement and unverified native Windows behavior. Registry audits do not evaluate local patches.
 - Hosts must preserve the generated CSP and response headers. Follow [DEPLOYMENT.md](DEPLOYMENT.md) and verify the actual response after deployment.
 
 Older `docs/reports/` files and screenshots retain their original provenance and may show earlier counts. Detailed local audit records are archived separately. This page identifies the later measured checkpoint and its limited wording delta.

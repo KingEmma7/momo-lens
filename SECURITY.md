@@ -26,7 +26,15 @@ Next's static export contains inline framework bootstrap scripts. After the buil
 
 Read [docs/PRIVACY.md](docs/PRIVACY.md) for the full data flow and limits. A Content Security Policy is one layer, not an independent audit or a guarantee against a compromised device or deployment.
 
-## Dependency review, 23 October 2026
+## Browser installer dependencies
+
+Lighthouse CI 0.18.0 uses Puppeteer's ZIP reader instead of `extract-zip`. The installer is a development tool. It does not read mobile money statements.
+
+The [versioned Puppeteer patch](patches/@puppeteer__browsers@3.3.3.patch) routes ZIP extraction through the same local reader on each platform, checks chains of symlink targets, and uses `O_NOFOLLOW` when available. Use a private destination whose parent directories cannot be changed by another process. These safeguards do not protect against concurrent replacement of parent directories. Native Windows behavior remains unverified.
+
+After updating Lighthouse or Puppeteer, run `pnpm install --frozen-lockfile` and `pnpm test:archive-security`. The 20 synthetic cases call the installed Puppeteer unpacker. If its internal module moves, review the replacement and update the test path. The earlier `extract-zip` patch and licence remain in the repository for reference.
+
+## Historical dependency review, 23 October 2026
 
 The audit updated PostCSS, tmp, uuid, basic-ftp and compression through explicit pnpm overrides. The remaining extract-zip 2.0.1 dependency belongs to Lighthouse CI's browser installer, outside the static application's statement-processing path. No published fixed version was available during this review.
 
@@ -34,4 +42,4 @@ The audit updated PostCSS, tmp, uuid, basic-ftp and compression through explicit
 
 Use a private extraction directory whose parent paths cannot be changed by another actor during extraction. The patch does not protect against adversarial concurrent replacement of parent directories. The same 20 checks also passed in Linux ARM64 under Node 22 Alpine. The patched extractor unpacked the complete official Chrome for Testing 156.0.8078.47 macOS ARM64 ZIP (344 files and five contained symlinks), and that extracted browser launched successfully. Native Windows execution remains NOT VERIFIED. These checks do not establish compatibility with every browser archive or platform.
 
-Registry audit still identifies version 2.0.1 under [symlink target traversal](https://github.com/advisories/GHSA-jmr9-qjv8-65gv) and [duplicate-entry writes through a symlink](https://github.com/advisories/GHSA-7pqw-9j4j-h8q3). Both high-severity warnings remain visible and are not suppressed. Registry metadata does not evaluate the local source patch, so a clean audit result is not claimed. Review the patch and its tests before release; replace it with an independently verified upstream fix when one becomes available, then rerun the archive checks.
+The October registry audit flagged version 2.0.1 for [symlink target traversal](https://github.com/advisories/GHSA-jmr9-qjv8-65gv) and [duplicate-entry writes through a symlink](https://github.com/advisories/GHSA-7pqw-9j4j-h8q3). Registry metadata did not evaluate the local patch. Both warnings were left visible at that time.

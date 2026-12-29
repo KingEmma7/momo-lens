@@ -1,0 +1,96 @@
+diff --git a/lib/fileUtil.js b/lib/fileUtil.js
+index ca95e991ec91cd3c5318a8323d115478d31f20e1..f39f41d696827ef4d88779989b501e2531447784 100644
+--- a/lib/fileUtil.js
++++ b/lib/fileUtil.js
+@@ -5,7 +5,7 @@
+  */
+ import { spawnSync, spawn, execFile } from 'node:child_process';
+ import { constants, createReadStream, createWriteStream } from 'node:fs';
+-import { lstat, mkdir, readdir, symlink } from 'node:fs/promises';
++import { lstat, mkdir, readdir, readlink, symlink } from 'node:fs/promises';
+ import * as path from 'node:path';
+ import { Stream, Writable } from 'node:stream';
+ import { pipeline } from 'node:stream/promises';
+@@ -21,7 +21,8 @@ export async function unpackArchive(archivePath, folderPath, logger) {
+     }
+     if (archivePath.endsWith('.zip')) {
+         await mkdir(folderPath, { recursive: true });
+-        await extractZip(archivePath, folderPath, logger);
++        // MoMo Lens: apply one checked ZIP path on every platform.
++        await extractZipWithYauzl(archivePath, folderPath, logger);
+     }
+     else if (archivePath.endsWith('.tar.bz2')) {
+         await extractTar(archivePath, folderPath, 'bzip2', logger);
+@@ -216,7 +217,10 @@ export async function extractZipWithYauzl(archivePath, folderPath, _logger) {
+                 .on('entry', entry => {
+                 extractZipEntry(zipFile, entry, folderPath).then(() => {
+                     zipFile.readEntry();
+-                }, reject);
++                }, error => {
++                    zipFile.close();
++                    reject(error);
++                });
+             })
+                 .readEntry();
+         });
+@@ -303,6 +307,33 @@ function isValidSymlinkTarget(linkTarget, depth) {
+     }
+     return true;
+ }
++// MoMo Lens: keep the original patch's checks for transitive and forward links.
++async function assertContainedLink(root, destination, linkTarget) {
++    const parts = value => path.relative(root, value).split(path.sep).filter(Boolean);
++    const resolveLink = (link, target) => {
++        const parent = path.dirname(link);
++        if (!isValidSymlinkTarget(target, parts(parent).length)) {
++            throw new Error('Archive link points outside the extraction directory');
++        }
++        return parts(path.resolve(parent, target));
++    };
++    let pending = resolveLink(destination, linkTarget);
++    let current = root;
++    let followed = 0;
++    while (pending.length) {
++        current = path.join(current, pending.shift());
++        if (current === destination) throw new Error('Archive link contains a cycle');
++        const stat = await lstat(current).catch(error => {
++            if (error.code !== 'ENOENT') throw error;
++        });
++        if (!stat) return;
++        if (stat.isSymbolicLink()) {
++            if (++followed > 40) throw new Error('Too many archive links');
++            pending = resolveLink(current, await readlink(current)).concat(pending);
++            current = root;
++        }
++    }
++}
+ /**
+  * @internal
+  */
+@@ -329,8 +360,8 @@ async function extractZipEntry(zipFile, entry, folderPath) {
+     let current = folderPath;
+     for (const part of parts) {
+         current = path.join(current, part);
+-        const stats = await lstat(current).catch(() => {
+-            return undefined;
++        const stats = await lstat(current).catch(error => {
++            if (error.code !== 'ENOENT') throw error;
+         });
+         if (!stats) {
+             break;
+@@ -362,12 +393,11 @@ async function extractZipEntry(zipFile, entry, folderPath) {
+         }));
+         const linkTarget = Buffer.concat(chunks).toString();
+         // Verify that the link does not resolve outside of the target directory.
+-        if (!isValidSymlinkTarget(linkTarget, parts.length - 1)) {
+-            throw new Error(`Zip symlink "${entry.fileName}" would point outside of the target directory.`);
+-        }
++        await assertContainedLink(folderPath, destination, linkTarget);
+         await symlink(linkTarget, destination);
+         return;
+     }
+-    await pipeline(readStream, createWriteStream(destination, { mode }));
++    const flags = constants.O_WRONLY | constants.O_CREAT | constants.O_TRUNC | (constants.O_NOFOLLOW || 0);
++    await pipeline(readStream, createWriteStream(destination, { mode, flags }));
+ }
+ //# sourceMappingURL=fileUtil.js.map

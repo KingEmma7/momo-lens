@@ -4,7 +4,9 @@
 
 MoMo Lens is an open source, in-browser analyzer for Ghana mobile money statements. Import a statement, review the transactions, and see spending by month, category, and counterparty. It works without a server processing your statement.
 
-**[Open MoMo Lens](https://momo-lens.etagbor.workers.dev/)** and choose **Load sample data** to explore invented transactions.
+**[Open MoMo Lens](https://momo-lens.etagbor.workers.dev/)** and choose **Try sample data** to explore invented transactions.
+
+The [browser privacy tests](e2e/privacy.spec.ts) check that importing a synthetic CSV sends no requests after the parser is ready. They also check that statement values stay out of the URL.
 
 MoMo Lens is not affiliated with MTN or Telecel. This is a community project. Parser results are estimates derived from statement text. Check your statement before relying on a total or classification. Real, safely redacted statements are still needed to validate provider layouts.
 
