@@ -41,7 +41,7 @@ function iconPng(size, maskable = false) {
       const distance = Math.hypot(nx - 240, ny - 240);
       const ring = distance >= 92 && distance <= 132;
       const dot = distance <= 36;
-      const t = Math.max(0, Math.min(1, ((nx - 320) + (ny - 320)) / 128));
+      const t = Math.max(0, Math.min(1, (nx - 320 + (ny - 320)) / 128));
       const handle = Math.hypot(nx - (320 + 64 * t), ny - (320 + 64 * t)) <= 20;
       const colour = ring || dot || handle ? [48, 41, 22] : [245, 200, 73];
       const offset = y * (size * 4 + 1) + x * 4 + 1;
