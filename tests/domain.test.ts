@@ -305,6 +305,32 @@ describe('table normalization and edge cases', () => {
     expect(parsed.session.skippedRows).toEqual([]);
     expect(normalHeader('Date & Time')).toBe('datetime');
   });
+  it.each([
+    ['LF', '\n'],
+    ['CRLF', '\r\n'],
+  ])('preserves %s in a quoted description in a mapped CSV', (_label, lineBreak) => {
+    const parsed = parseGenericCsv(
+      input(
+        [
+          'Posted,Narrative,Value',
+          `02/09/2026,"موعد, ""east""${lineBreak}Call ahead",-12.34`,
+          '01/09/2026,Ordinary entry,5.67',
+        ].join('\r\n'),
+        { mapping: { date: 'Posted', description: 'Narrative', amount: 'Value' } },
+      ),
+    );
+    expect(parsed.session.skippedRows).toEqual([]);
+    expect(
+      parsed.transactions.map(({ rawDescription, amount, direction }) => ({
+        rawDescription,
+        amount,
+        direction,
+      })),
+    ).toEqual([
+      { rawDescription: `موعد, "east"${lineBreak}Call ahead`, amount: 1234, direction: 'out' },
+      { rawDescription: 'Ordinary entry', amount: 567, direction: 'in' },
+    ]);
+  });
   it('retains same-row and standalone fees without duplication', () => {
     const result = parseTable(
       input(
