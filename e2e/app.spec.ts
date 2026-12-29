@@ -113,6 +113,24 @@ test('home explains privacy and navigation works by keyboard', async ({ page }) 
   expect(await seriousAccessibilityIssues(page)).toEqual([]);
 });
 
+test('home actions leave space on both sides of each label at 360px', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto('/');
+  const actions = page.locator('.home-actions button');
+  await expect(actions).toHaveCount(2);
+  await page.evaluate(() => document.fonts.ready);
+  for (const action of await actions.all()) {
+    const inset = await action.evaluate((button) => {
+      const range = document.createRange();
+      range.selectNodeContents(button);
+      const label = range.getBoundingClientRect();
+      const box = button.getBoundingClientRect();
+      return Math.min(label.left - box.left, box.right - label.right);
+    });
+    expect(inset).toBeGreaterThanOrEqual(12);
+  }
+});
+
 test('sample dashboard, charts, transactions, and Wrapped are usable', async ({ page }) => {
   await page.addInitScript(() =>
     Object.defineProperty(navigator, 'canShare', { value: undefined, configurable: true }),
