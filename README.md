@@ -14,7 +14,7 @@ Merged pull requests deploy automatically after the exact main commit passes CI.
 
 ## Features
 
-- Local PDF and CSV import, with a column mapper for unfamiliar CSV layouts.
+- Local PDF and CSV import, with a column mapper for unfamiliar CSV layouts. [Practice matching CSV columns](docs/CSV-MAPPING.md) with three invented transactions.
 - Synthetic MTN MoMo Ghana and Telecel Cash Ghana fixtures with documented layout assumptions.
 - Worker-based parsing, integer-pesewa amounts, duplicate detection, and separate fees and levies when the statement exposes them.
 - Transaction search, filtering, recategorization, and counterparty rules.

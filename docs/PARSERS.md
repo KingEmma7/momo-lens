@@ -2,6 +2,8 @@
 
 MoMo Lens ships two provisional provider parsers and a generic CSV mapper. The fixtures contain invented names, numbers, references and balances. They are examples, never real customer statements. A successful parse does not prove that a balance reconciles to a provider account. Always compare the review screen with the source statement.
 
+[Practice matching CSV columns](CSV-MAPPING.md) with three invented transactions.
+
 ## Evidence checked on 23 October 2026
 
 - [MTN Ghana: Mobile Money Statement Request](https://help-center.mtn.com.gh/hc/en-us/articles/36982586705298-Mobile-Money-Statement-Request) describes the official statement portal, date selection and downloads. It does not publish an export schema.
